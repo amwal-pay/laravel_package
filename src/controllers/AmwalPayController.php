@@ -127,14 +127,24 @@ class AmwalPayController extends Controller
             ];
 
             $secureHashValue = self::generateStringForFilter($integrityParameters, $this->secret_key);
-
+            $secureHashValueOld = self::sanitizeVar('secureHashValue');
             $integrityParameters['secureHashValue'] = $secureHashValue;
-            $integrityParameters['secureHashValueOld'] = self::sanitizeVar('secureHashValue');
+            $integrityParameters['secureHashValueOld'] = $secureHashValueOld;
             Log::info('AmwalPay callback received', [
                 'request' => $integrityParameters
             ]);
-            // Check payment status based on response code or secure hash match
-            if (self::sanitizeVar('responseCode') === '00' && $secureHashValue === self::sanitizeVar('secureHashValue')) {
+            if (
+                empty($secureHashValueOld) ||
+                empty($secureHashValue) ||
+                !hash_equals((string) $secureHashValueOld, (string) $secureHashValue)
+            ) {
+                return response()->json([
+                    'IsSuccess' => 'false',
+                    'Message' => 'Ops, you are accessing wrong data'
+                ]);
+            }
+            // Check payment status based on response code
+            if (self::sanitizeVar('responseCode') === '00') {
                 $isPaymentApproved = true;
             }
             // You can adjust the redirection on success or failure transactions according to your needs
